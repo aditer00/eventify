@@ -1,0 +1,17 @@
+# Environment files (Factor III: keep secrets & env config out of git)
+.env
+docker/.env
+*.local.env
+
+# Go build artifacts
+bin/
+*.exe
+*.test
+*.out
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

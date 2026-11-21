@@ -1,0 +1,118 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-eventify}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eventify_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-eventify}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-eventify} -d ${POSTGRES_DB:-eventify}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - eventify-net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-eventify}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-eventify_dev_pass}
+    ports:
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - eventify-net
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "8025:8025"
+    networks:
+      - eventify-net
+
+  registrationservice:
+    build:
+      context: ../src/registrationservice
+      dockerfile: Dockerfile
+    image: eventify/registrationservice:local
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PORT: ${REGISTRATION_PORT:-8080}
+      DATABASE_URL: ${DATABASE_URL}
+      BROKER_TYPE: ${BROKER_TYPE:-rabbitmq}
+      BROKER_URL: ${BROKER_URL}
+      BROKER_QUEUE: ${BROKER_QUEUE:-registration.created}
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@eventify.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${REGISTRATION_PORT:-8080}/healthz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    stop_grace_period: 15s
+    networks:
+      - eventify-net
+
+  notificationservice:
+    build:
+      context: ../src/notificationservice
+      dockerfile: Dockerfile
+    image: eventify/notificationservice:local
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      BROKER_TYPE: ${BROKER_TYPE:-rabbitmq}
+      BROKER_URL: ${BROKER_URL}
+      BROKER_QUEUE: ${BROKER_QUEUE:-registration.created}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@eventify.local}
+      WORKER_HEALTH_PORT: ${WORKER_HEALTH_PORT:-8081}
+      WORKER_SIMULATED_DELAY: ${WORKER_SIMULATED_DELAY:-2s}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${WORKER_HEALTH_PORT:-8081}/healthz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    stop_grace_period: 15s
+    networks:
+      - eventify-net
+
+  frontend:
+    build:
+      context: ../src/frontend
+      dockerfile: Dockerfile
+    image: eventify/frontend:local
+    ports:
+      - "${FRONTEND_PORT:-8080}:8080"
+    depends_on:
+      registrationservice:
+        condition: service_healthy
+    networks:
+      - eventify-net
+
+volumes:
+  postgres_data:
+
+networks:
+  eventify-net:
+    driver: bridge

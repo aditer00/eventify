@@ -1,0 +1,33 @@
+# Production-like Compose override for Factor X (Dev/Prod Parity)
+# Usage:
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml --env-file docker/.env up -d
+
+services:
+  postgres:
+    restart: unless-stopped
+
+  rabbitmq:
+    restart: unless-stopped
+
+  mailpit:
+    restart: unless-stopped
+
+  registrationservice:
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      LOG_LEVEL: info
+    deploy:
+      replicas: 2
+
+  notificationservice:
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      LOG_LEVEL: info
+      WORKER_SIMULATED_DELAY: 500ms
+    deploy:
+      replicas: 2
+
+  frontend:
+    restart: unless-stopped
