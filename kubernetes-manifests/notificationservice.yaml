@@ -33,9 +33,26 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8081
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: LOG_LEVEL
+              value: "info"
+            - name: BROKER_TYPE
+              value: "rabbitmq"
+            - name: BROKER_QUEUE
+              value: "registration.created"
+            - name: SMTP_HOST
+              value: "mailpit.eventify.svc.cluster.local"
+            - name: SMTP_PORT
+              value: "1025"
+            - name: SMTP_FROM
+              value: "no-reply@eventify.local"
+            - name: WORKER_HEALTH_PORT
+              value: "8081"
+            - name: WORKER_SIMULATED_DELAY
+              value: "2s"
           envFrom:
-            - configMapRef:
-                name: eventify-config
             - secretRef:
                 name: eventify-secret
           readinessProbe:

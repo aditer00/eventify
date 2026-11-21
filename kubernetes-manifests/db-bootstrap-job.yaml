@@ -1,5 +1,5 @@
 # 12-Factor XII (Admin Processes): One-off Job running migrate and seed-admin
-# using the exact same release image, ConfigMap, and Secret as registrationservice.
+# using the exact same release image and Secret as registrationservice.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -19,9 +19,12 @@ spec:
           image: eventify/registrationservice:local
           imagePullPolicy: IfNotPresent
           args: ["migrate"]
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: LOG_LEVEL
+              value: "info"
           envFrom:
-            - configMapRef:
-                name: eventify-config
             - secretRef:
                 name: eventify-secret
       containers:
@@ -29,8 +32,13 @@ spec:
           image: eventify/registrationservice:local
           imagePullPolicy: IfNotPresent
           args: ["seed-admin"]
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: LOG_LEVEL
+              value: "info"
+            - name: ADMIN_EMAIL
+              value: "admin@eventify.local"
           envFrom:
-            - configMapRef:
-                name: eventify-config
             - secretRef:
                 name: eventify-secret

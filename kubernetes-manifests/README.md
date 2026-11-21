@@ -7,7 +7,6 @@ One YAML file per component (matching `GoogleCloudPlatform/microservices-demo` l
 | File | Resource(s) | 12-Factor Mapping |
 |---|---|---|
 | `namespace.yaml` | `Namespace` (`eventify`) | Isolation |
-| `configmap.yaml` | `ConfigMap` (`eventify-config`) | Factor III (Config) |
 | `secret.yaml` | `Secret` (`eventify-secret`) | Factor III (Secrets) |
 | `postgres.yaml` | `StatefulSet` + `Service` | Factor IV (Backing Service) |
 | `rabbitmq.yaml` | `Deployment` + `Service` | Factor IV (Backing Service) |

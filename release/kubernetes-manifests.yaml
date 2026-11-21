@@ -6,25 +6,6 @@ metadata:
   name: eventify
 ---
 apiVersion: v1
-data:
-  ADMIN_EMAIL: admin@eventify.local
-  API_UPSTREAM: registrationservice.eventify.svc.cluster.local:8080
-  APP_ENV: production
-  BROKER_QUEUE: registration.created
-  BROKER_TYPE: rabbitmq
-  LOG_LEVEL: info
-  PORT: "8080"
-  SMTP_FROM: no-reply@eventify.local
-  SMTP_HOST: mailpit.eventify.svc.cluster.local
-  SMTP_PORT: "1025"
-  WORKER_HEALTH_PORT: "8081"
-  WORKER_SIMULATED_DELAY: 2s
-kind: ConfigMap
-metadata:
-  name: eventify-config
-  namespace: eventify
----
-apiVersion: v1
 kind: Secret
 metadata:
   name: eventify-secret
@@ -143,9 +124,9 @@ spec:
         app: frontend
     spec:
       containers:
-      - envFrom:
-        - configMapRef:
-            name: eventify-config
+      - env:
+        - name: API_UPSTREAM
+          value: registrationservice.eventify.svc.cluster.local:8080
         image: eventify/frontend:local
         imagePullPolicy: IfNotPresent
         livenessProbe:
@@ -222,9 +203,26 @@ spec:
         app: notificationservice
     spec:
       containers:
-      - envFrom:
-        - configMapRef:
-            name: eventify-config
+      - env:
+        - name: APP_ENV
+          value: production
+        - name: LOG_LEVEL
+          value: info
+        - name: BROKER_TYPE
+          value: rabbitmq
+        - name: BROKER_QUEUE
+          value: registration.created
+        - name: SMTP_HOST
+          value: mailpit.eventify.svc.cluster.local
+        - name: SMTP_PORT
+          value: "1025"
+        - name: SMTP_FROM
+          value: no-reply@eventify.local
+        - name: WORKER_HEALTH_PORT
+          value: "8081"
+        - name: WORKER_SIMULATED_DELAY
+          value: 2s
+        envFrom:
         - secretRef:
             name: eventify-secret
         image: eventify/notificationservice:local
@@ -321,9 +319,18 @@ spec:
       containers:
       - args:
         - serve
+        env:
+        - name: APP_ENV
+          value: production
+        - name: LOG_LEVEL
+          value: info
+        - name: PORT
+          value: "8080"
+        - name: BROKER_TYPE
+          value: rabbitmq
+        - name: BROKER_QUEUE
+          value: registration.created
         envFrom:
-        - configMapRef:
-            name: eventify-config
         - secretRef:
             name: eventify-secret
         image: eventify/registrationservice:local
@@ -427,9 +434,14 @@ spec:
       containers:
       - args:
         - seed-admin
+        env:
+        - name: APP_ENV
+          value: production
+        - name: LOG_LEVEL
+          value: info
+        - name: ADMIN_EMAIL
+          value: admin@eventify.local
         envFrom:
-        - configMapRef:
-            name: eventify-config
         - secretRef:
             name: eventify-secret
         image: eventify/registrationservice:local
@@ -438,9 +450,12 @@ spec:
       initContainers:
       - args:
         - migrate
+        env:
+        - name: APP_ENV
+          value: production
+        - name: LOG_LEVEL
+          value: info
         envFrom:
-        - configMapRef:
-            name: eventify-config
         - secretRef:
             name: eventify-secret
         image: eventify/registrationservice:local

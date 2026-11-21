@@ -33,9 +33,9 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
-          envFrom:
-            - configMapRef:
-                name: eventify-config
+          env:
+            - name: API_UPSTREAM
+              value: "registrationservice.eventify.svc.cluster.local:8080"
           readinessProbe:
             httpGet:
               path: /healthz
