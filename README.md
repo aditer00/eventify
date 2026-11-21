@@ -7,8 +7,9 @@ A DevOps-focused learning lab demonstrating all **12-Factor App** principles on 
 - **`src/frontend`** — Nginx serving static HTML/CSS/JS (`/` for attendees, `/admin` for admin) and reverse-proxying `/api/*` to `registrationservice` using Docker DNS resolution.
 - **`src/registrationservice`** — Go HTTP API (`serve`) plus one-off admin subcommands (`migrate`, `seed-admin`). Connects to PostgreSQL and publishes `registration.created` events through a pluggable `EventPublisher` interface (`BROKER_TYPE=rabbitmq`).
 - **`src/notificationservice`** — Go async worker consuming `registration.created` through a pluggable `EventConsumer` interface and sending confirmation emails over SMTP (`SMTP_HOST:SMTP_PORT`).
+- **`src/loadgenerator`** — Lightweight Go load generator (enabled via `--profile loadtest`) to simulate concurrent registrations for horizontal scaling and graceful shutdown experiments.
 - **Backing services (`docker/docker-compose.yml`)** — PostgreSQL 16, RabbitMQ 3.13 (Management UI `:15672`), and Mailpit (SMTP `:1025`, Web UI `:8025`).
-- **Reserved infra directories** — `kubernetes-manifests/`, `helm-chart/`, and `kustomize/` are scaffolded for future DevOps exercises.
+- **Reserved infra directories** — `kubernetes-manifests/`, `helm-chart/`, `kustomize/`, `terraform/`, `istio-manifests/`, and `release/` are scaffolded (matching `GoogleCloudPlatform/microservices-demo` layout) for future DevOps exercises.
 
 ## Quickstart
 

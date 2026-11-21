@@ -82,7 +82,11 @@ dc up -d --no-build --scale registrationservice=3 --scale notificationservice=3
 ```
 
 - Open RabbitMQ Management UI (`http://localhost:15672`, queue `registration.created`) and verify **3 active consumers** with `prefetch=1`.
-- Submit multiple registrations rapidly; observe `notificationservice` logs showing different container hostnames processing emails in parallel.
+- Trigger a registration burst using `src/loadgenerator`:
+  ```bash
+  dc --profile loadtest run --rm -e LOAD_USERS=3 -e LOAD_MAX_REQUESTS=12 loadgenerator
+  ```
+- Observe `loadgenerator` logs showing `post_handled_by` rotating across API replicas, and `notificationservice` logs showing different worker hostnames sending confirmation emails in parallel.
 
 ## IX. Disposability
 *Maximize robustness with fast startup and graceful shutdown.*

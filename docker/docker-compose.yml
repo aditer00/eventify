@@ -110,6 +110,23 @@ services:
     networks:
       - eventify-net
 
+  loadgenerator:
+    profiles: ["loadtest"]
+    build:
+      context: ../src/loadgenerator
+      dockerfile: Dockerfile
+    image: eventify/loadgenerator:local
+    environment:
+      FRONTEND_ADDR: http://frontend:8080
+      LOAD_USERS: ${LOAD_USERS:-3}
+      LOAD_INTERVAL: ${LOAD_INTERVAL:-1s}
+      LOAD_MAX_REQUESTS: ${LOAD_MAX_REQUESTS:-0}
+    depends_on:
+      frontend:
+        condition: service_started
+    networks:
+      - eventify-net
+
 volumes:
   postgres_data:
 
