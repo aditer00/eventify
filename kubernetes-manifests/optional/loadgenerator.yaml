@@ -1,0 +1,30 @@
+# Optional one-off load test Job for Kubernetes (Factor VIII & IX testing)
+# Apply manually when you want to burst registrations:
+#   kubectl apply -f kubernetes-manifests/optional/loadgenerator.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: eventify-loadgenerator
+  namespace: eventify
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app: loadgenerator
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: loadgenerator
+          image: eventify/loadgenerator:local
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: FRONTEND_ADDR
+              value: "http://frontend.eventify.svc.cluster.local"
+            - name: LOAD_USERS
+              value: "3"
+            - name: LOAD_INTERVAL
+              value: "500ms"
+            - name: LOAD_MAX_REQUESTS
+              value: "15"

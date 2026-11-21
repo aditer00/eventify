@@ -58,10 +58,10 @@ docker compose -f docker/docker-compose.yml --env-file docker/.env down -v
 
 ## Additional deployment options
 
+- **Kubernetes (`kubernetes-manifests/`):** Deploy the exact same container images on Kind, Minikube, k3s, or managed Kubernetes with ConfigMap/Secret, StatefulSet Postgres, Readiness/Liveness probes, and a one-off `Job` for Factor XII migrations (see [Kubernetes Manifests Guide](kubernetes-manifests/README.md)).
 - **Production-like Docker Compose (Factor X):** Run with multi-replica overrides and restart policies via `docker/docker-compose.prod.yml` (see [Deployment Guide](docs/deployment-guide.md)).
 - **Load testing (`--profile loadtest`):** Trigger synthetic registration bursts using `src/loadgenerator` (see [Deployment Guide](docs/deployment-guide.md)).
-- **Future IaC & Kubernetes labs (placeholders):**
-  - [kubernetes-manifests/](kubernetes-manifests/README.md)
+- **Future IaC & packaging labs (placeholders):**
   - [helm-chart/](helm-chart/README.md)
   - [kustomize/](kustomize/README.md)
   - [terraform/](terraform/README.md)
