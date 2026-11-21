@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eventify: Upcoming Events</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="global-nav">
+    <div class="global-nav__inner">
+      <a href="/" class="global-nav__brand">Eventify</a>
+      <nav aria-label="Primary">
+        <ul class="global-nav__links">
+          <li><a href="/" class="global-nav__link" aria-current="page">Events</a></li>
+          <li><a href="/admin" class="global-nav__link">Admin</a></li>
+          <li><a href="http://localhost:8025" target="_blank" rel="noopener noreferrer" class="global-nav__link">Mailpit Inbox</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero-band">
+    <div class="hero-band__inner">
+      <div>
+        <h1 class="hero-band__title">Upcoming Events</h1>
+        <p class="hero-band__lead">Pick a session and reserve a seat with your name and email. Confirmation is delivered asynchronously to your inbox.</p>
+      </div>
+      <div class="replica-meta" aria-live="polite">
+        API replica: <strong id="replica-id">connecting...</strong>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <div id="status-banner" class="banner hidden" role="status" aria-live="polite"></div>
+
+    <div class="section-header">
+      <h2 class="section-title">Open Sessions</h2>
+      <button type="button" id="refresh-btn" class="btn-utility">Refresh Events</button>
+    </div>
+
+    <div id="events-container" aria-live="polite"></div>
+  </main>
+
+  <dialog id="register-dialog" class="modal" aria-labelledby="dialog-title">
+    <div class="modal__header">
+      <div>
+        <h2 id="dialog-title" class="modal__title">Register for Event</h2>
+        <p id="dialog-event-name" class="card__meta"></p>
+      </div>
+      <button type="button" id="dialog-close-btn" class="btn-utility" aria-label="Close registration dialog">Close</button>
+    </div>
+
+    <div id="dialog-error" class="banner banner--error hidden" role="alert"></div>
+
+    <form id="register-form" class="form-stack">
+      <input type="hidden" id="reg-event-id" name="event_id">
+      <div class="field">
+        <label for="reg-name">Full name</label>
+        <input id="reg-name" name="name" type="text" required autocomplete="name" placeholder="Your full name">
+      </div>
+      <div class="field">
+        <label for="reg-email">Email address</label>
+        <input id="reg-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
+      </div>
+      <div class="modal__actions">
+        <button type="button" id="dialog-cancel-btn" class="btn-secondary">Cancel</button>
+        <button type="submit" id="reg-submit-btn" class="btn-primary">Confirm Registration</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <span>Eventify 12-Factor App Lab</span>
+      <span>Inspect queued jobs in <a href="http://localhost:15672" target="_blank" rel="noopener noreferrer">RabbitMQ UI</a> or emails in <a href="http://localhost:8025" target="_blank" rel="noopener noreferrer">Mailpit Inbox</a>.</span>
+    </div>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

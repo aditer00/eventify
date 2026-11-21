@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eventify: Admin Console</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="global-nav">
+    <div class="global-nav__inner">
+      <a href="/" class="global-nav__brand">Eventify</a>
+      <nav aria-label="Primary">
+        <ul class="global-nav__links">
+          <li><a href="/" class="global-nav__link">Events</a></li>
+          <li><a href="/admin" class="global-nav__link" aria-current="page">Admin</a></li>
+          <li><a href="http://localhost:8025" target="_blank" rel="noopener noreferrer" class="global-nav__link">Mailpit Inbox</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero-band">
+    <div class="hero-band__inner">
+      <div>
+        <h1 class="hero-band__title">Event Admin</h1>
+        <p class="hero-band__lead">Sign in with a stateless JWT to publish new events and inspect attendee lists across API replicas.</p>
+      </div>
+      <div class="replica-meta" aria-live="polite">
+        API replica: <strong id="admin-replica-id">not connected</strong>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <div id="admin-banner" class="banner hidden" role="status" aria-live="polite"></div>
+
+    <section id="login-section" class="card admin-login-box">
+      <h2 class="section-title">Admin Sign In</h2>
+      <p class="card__meta">Use the account created by the one-off seed-admin process.</p>
+      <form id="login-form" class="form-stack">
+        <div class="field">
+          <label for="login-email">Admin email</label>
+          <input id="login-email" name="email" type="email" required autocomplete="username" placeholder="admin@eventify.local">
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Enter admin password">
+        </div>
+        <div>
+          <button type="submit" id="login-submit-btn" class="btn-primary">Sign In</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="dashboard-section" class="hidden">
+      <div class="section-header">
+        <h2 class="section-title">Manage Events</h2>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <button type="button" id="admin-refresh-btn" class="btn-utility">Refresh List</button>
+          <button type="button" id="logout-btn" class="btn-secondary">Sign Out</button>
+        </div>
+      </div>
+
+      <div class="admin-layout">
+        <div class="card">
+          <h3 class="card__title">Create New Event</h3>
+          <form id="create-event-form" class="form-stack">
+            <div class="field">
+              <label for="ev-title">Event title</label>
+              <input id="ev-title" name="title" type="text" required placeholder="12-Factor Microservices Workshop">
+            </div>
+            <div class="field">
+              <label for="ev-desc">Description</label>
+              <textarea id="ev-desc" name="description" placeholder="Short summary of what attendees will cover"></textarea>
+            </div>
+            <div class="field">
+              <label for="ev-date">Event date and time (UTC)</label>
+              <input id="ev-date" name="event_date" type="datetime-local" required>
+            </div>
+            <div class="field">
+              <label for="ev-capacity">Seat capacity</label>
+              <input id="ev-capacity" name="capacity" type="number" min="1" max="10000" value="30" required>
+            </div>
+            <div>
+              <button type="submit" id="create-event-btn" class="btn-primary">Publish Event</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="admin-events-container" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <span>Eventify 12-Factor App Lab</span>
+      <span>Stateless JWT auth: scale registrationservice replicas and keep creating events without losing your session.</span>
+    </div>
+  </footer>
+
+  <script src="/admin.js" defer></script>
+</body>
+</html>
