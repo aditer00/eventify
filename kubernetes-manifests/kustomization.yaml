@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.yaml
+  - postgres.yaml
+  - rabbitmq.yaml
+  - mailpit.yaml
+  - db-bootstrap-job.yaml
+  - registrationservice.yaml
+  - notificationservice.yaml
+  - frontend.yaml
+  - loadgenerator.yaml

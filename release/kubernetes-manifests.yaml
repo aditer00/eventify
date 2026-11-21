@@ -1,0 +1,478 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  labels:
+    app.kubernetes.io/part-of: eventify
+  name: eventify
+---
+apiVersion: v1
+data:
+  ADMIN_EMAIL: admin@eventify.local
+  API_UPSTREAM: registrationservice.eventify.svc.cluster.local:8080
+  APP_ENV: production
+  BROKER_QUEUE: registration.created
+  BROKER_TYPE: rabbitmq
+  LOG_LEVEL: info
+  PORT: "8080"
+  SMTP_FROM: no-reply@eventify.local
+  SMTP_HOST: mailpit.eventify.svc.cluster.local
+  SMTP_PORT: "1025"
+  WORKER_HEALTH_PORT: "8081"
+  WORKER_SIMULATED_DELAY: 2s
+kind: ConfigMap
+metadata:
+  name: eventify-config
+  namespace: eventify
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: eventify-secret
+  namespace: eventify
+stringData:
+  ADMIN_PASSWORD: admin1234
+  BROKER_URL: amqp://eventify:eventify_k8s_pass@rabbitmq.eventify.svc.cluster.local:5672/
+  DATABASE_URL: postgres://eventify:eventify_k8s_pass@postgres.eventify.svc.cluster.local:5432/eventify?sslmode=disable
+  JWT_SECRET: change-me-k8s-secret-at-least-32-chars
+  POSTGRES_DB: eventify
+  POSTGRES_PASSWORD: eventify_k8s_pass
+  POSTGRES_USER: eventify
+  RABBITMQ_DEFAULT_PASS: eventify_k8s_pass
+  RABBITMQ_DEFAULT_USER: eventify
+type: Opaque
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: eventify
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+  selector:
+    app: frontend
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  namespace: eventify
+spec:
+  ports:
+  - name: smtp
+    port: 1025
+    targetPort: 1025
+  - name: http
+    port: 8025
+    targetPort: 8025
+  selector:
+    app: mailpit
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notificationservice
+  namespace: eventify
+spec:
+  ports:
+  - name: health
+    port: 8081
+    targetPort: 8081
+  selector:
+    app: notificationservice
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: eventify
+spec:
+  clusterIP: None
+  ports:
+  - name: postgres
+    port: 5432
+    targetPort: 5432
+  selector:
+    app: postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: eventify
+spec:
+  ports:
+  - name: amqp
+    port: 5672
+    targetPort: 5672
+  - name: management
+    port: 15672
+    targetPort: 15672
+  selector:
+    app: rabbitmq
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: registrationservice
+  namespace: eventify
+spec:
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+  selector:
+    app: registrationservice
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: eventify
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+      - envFrom:
+        - configMapRef:
+            name: eventify-config
+        image: eventify/frontend:local
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        name: frontend
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 2
+          periodSeconds: 5
+        resources:
+          limits:
+            cpu: 200m
+            memory: 64Mi
+          requests:
+            cpu: 50m
+            memory: 32Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  namespace: eventify
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mailpit
+  template:
+    metadata:
+      labels:
+        app: mailpit
+    spec:
+      containers:
+      - image: axllent/mailpit:v1.21
+        name: mailpit
+        ports:
+        - containerPort: 1025
+        - containerPort: 8025
+        readinessProbe:
+          httpGet:
+            path: /livez
+            port: 8025
+          initialDelaySeconds: 3
+          periodSeconds: 5
+        resources:
+          limits:
+            cpu: 200m
+            memory: 128Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notificationservice
+  namespace: eventify
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: notificationservice
+  template:
+    metadata:
+      labels:
+        app: notificationservice
+    spec:
+      containers:
+      - envFrom:
+        - configMapRef:
+            name: eventify-config
+        - secretRef:
+            name: eventify-secret
+        image: eventify/notificationservice:local
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8081
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        name: notificationservice
+        ports:
+        - containerPort: 8081
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8081
+          initialDelaySeconds: 3
+          periodSeconds: 5
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+      terminationGracePeriodSeconds: 25
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: eventify
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      containers:
+      - envFrom:
+        - secretRef:
+            name: eventify-secret
+        image: rabbitmq:3.13-management-alpine
+        livenessProbe:
+          exec:
+            command:
+            - rabbitmq-diagnostics
+            - -q
+            - ping
+          initialDelaySeconds: 20
+          periodSeconds: 15
+          timeoutSeconds: 5
+        name: rabbitmq
+        ports:
+        - containerPort: 5672
+        - containerPort: 15672
+        readinessProbe:
+          exec:
+            command:
+            - rabbitmq-diagnostics
+            - -q
+            - check_port_connectivity
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 5
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registrationservice
+  namespace: eventify
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: registrationservice
+  template:
+    metadata:
+      labels:
+        app: registrationservice
+    spec:
+      containers:
+      - args:
+        - serve
+        envFrom:
+        - configMapRef:
+            name: eventify-config
+        - secretRef:
+            name: eventify-secret
+        image: eventify/registrationservice:local
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        name: registrationservice
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 3
+          periodSeconds: 5
+        resources:
+          limits:
+            cpu: 250m
+            memory: 128Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+      terminationGracePeriodSeconds: 20
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: eventify
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  serviceName: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - envFrom:
+        - secretRef:
+            name: eventify-secret
+        image: postgres:16-alpine
+        livenessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+          initialDelaySeconds: 15
+          periodSeconds: 10
+        name: postgres
+        ports:
+        - containerPort: 5432
+        readinessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        volumeMounts:
+        - mountPath: /var/lib/postgresql/data
+          name: postgres-data
+  volumeClaimTemplates:
+  - metadata:
+      name: postgres-data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: eventify-db-bootstrap
+  namespace: eventify
+spec:
+  backoffLimit: 5
+  template:
+    metadata:
+      labels:
+        app: eventify-db-bootstrap
+    spec:
+      containers:
+      - args:
+        - seed-admin
+        envFrom:
+        - configMapRef:
+            name: eventify-config
+        - secretRef:
+            name: eventify-secret
+        image: eventify/registrationservice:local
+        imagePullPolicy: IfNotPresent
+        name: seed-admin
+      initContainers:
+      - args:
+        - migrate
+        envFrom:
+        - configMapRef:
+            name: eventify-config
+        - secretRef:
+            name: eventify-secret
+        image: eventify/registrationservice:local
+        imagePullPolicy: IfNotPresent
+        name: migrate
+      restartPolicy: OnFailure
+  ttlSecondsAfterFinished: 600
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: eventify-loadgenerator
+  namespace: eventify
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: loadgenerator
+    spec:
+      containers:
+      - env:
+        - name: FRONTEND_ADDR
+          value: http://frontend.eventify.svc.cluster.local
+        - name: LOAD_USERS
+          value: "3"
+        - name: LOAD_INTERVAL
+          value: 500ms
+        - name: LOAD_MAX_REQUESTS
+          value: "15"
+        image: eventify/loadgenerator:local
+        imagePullPolicy: IfNotPresent
+        name: loadgenerator
+      restartPolicy: Never
+  ttlSecondsAfterFinished: 300

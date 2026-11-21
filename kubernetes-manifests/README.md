@@ -1,16 +1,23 @@
 # Kubernetes Manifests
 
-Plain Kubernetes manifests to run the exact same Eventify container images (Factor V & X) on any local or cloud Kubernetes cluster (Kind, Minikube, k3s, GKE, EKS).
+One YAML file per component (matching `GoogleCloudPlatform/microservices-demo` layout) plus `kustomization.yaml` so you can deploy with `kubectl apply -k kubernetes-manifests/` or via the bundled all-in-one file in [release/kubernetes-manifests.yaml](../release/kubernetes-manifests.yaml).
 
-## How the 12 Factors Map to Kubernetes Here
+## Files
 
-| Factor | Kubernetes Resource |
-|---|---|
-| **III. Config** | `01-configmap.yaml` (non-secret) + `02-secret.yaml` (sensitive values) injected via `envFrom`. |
-| **IV. Backing Services** | `10-postgres.yaml`, `11-rabbitmq.yaml`, `12-mailpit.yaml` attached via cluster DNS (`*.eventify.svc.cluster.local`). |
-| **VI & VIII. Stateless Scaling** | `registrationservice` (2 replicas) and `notificationservice` (2 replicas) scale independently with `kubectl scale`. |
-| **IX. Disposability** | `readinessProbe`, `livenessProbe`, and `terminationGracePeriodSeconds` allow zero-downtime rolling updates and in-flight worker draining. |
-| **XII. Admin Processes** | `20-db-bootstrap-job.yaml` runs `migrate` (initContainer) and `seed-admin` as a one-off Kubernetes `Job` using the exact same release image. |
+| File | Resource(s) | 12-Factor Mapping |
+|---|---|---|
+| `namespace.yaml` | `Namespace` (`eventify`) | Isolation |
+| `configmap.yaml` | `ConfigMap` (`eventify-config`) | Factor III (Config) |
+| `secret.yaml` | `Secret` (`eventify-secret`) | Factor III (Secrets) |
+| `postgres.yaml` | `StatefulSet` + `Service` | Factor IV (Backing Service) |
+| `rabbitmq.yaml` | `Deployment` + `Service` | Factor IV (Backing Service) |
+| `mailpit.yaml` | `Deployment` + `Service` | Factor IV (Backing Service) |
+| `db-bootstrap-job.yaml` | `Job` (`migrate` + `seed-admin`) | Factor XII (Admin Processes) |
+| `registrationservice.yaml` | `Deployment` (2 replicas) + `Service` | Factors VI, VII, VIII, IX |
+| `notificationservice.yaml` | `Deployment` (2 replicas) + `Service` | Factors VI, VIII, IX |
+| `frontend.yaml` | `Deployment` (2 replicas) + `Service` | Factors V, VII, X |
+| `loadgenerator.yaml` | `Job` (15-request burst) | Factor VIII testing |
+| `kustomization.yaml` | Kustomize resource index | Ordered apply (`kubectl apply -k`) |
 
 ## Step-by-Step Deployment
 
@@ -20,8 +27,7 @@ Plain Kubernetes manifests to run the exact same Eventify container images (Fact
 docker compose -f docker/docker-compose.yml --env-file docker/.env.example --profile loadtest build
 ```
 
-If using a local cluster, load the local images into the cluster nodes:
-
+Load local images into your cluster if running locally:
 - **Kind:**
   ```bash
   kind load docker-image eventify/frontend:local eventify/registrationservice:local eventify/notificationservice:local eventify/loadgenerator:local
@@ -34,15 +40,20 @@ If using a local cluster, load the local images into the cluster nodes:
   ```bash
   docker save eventify/frontend:local eventify/registrationservice:local eventify/notificationservice:local eventify/loadgenerator:local | sudo k3s ctr images import -
   ```
-- **Remote cluster (GKE/EKS/AKS):** Push the images to your registry and update the `image:` fields in `20-db-bootstrap-job.yaml`, `30-registrationservice.yaml`, `31-notificationservice.yaml`, and `32-frontend.yaml`.
 
-### 2. Apply all manifests
+### 2. Deploy to Kubernetes
 
+Using Kustomize (recommended, preserves resource order):
 ```bash
-kubectl apply -f kubernetes-manifests/
+kubectl apply -k kubernetes-manifests/
 ```
 
-### 3. Wait for bootstrap Job & Pods to become Ready
+Or using the single all-in-one release manifest:
+```bash
+kubectl apply -f release/kubernetes-manifests.yaml
+```
+
+### 3. Wait for bootstrap Job & Pods
 
 ```bash
 kubectl -n eventify wait --for=condition=complete job/eventify-db-bootstrap --timeout=120s
@@ -62,23 +73,13 @@ kubectl -n eventify port-forward svc/mailpit 8025:8025
 kubectl -n eventify port-forward svc/rabbitmq 15672:15672
 ```
 
-### 5. Optional: Scaling & Load Test Experiments
+### 5. Scaling & Cleanup
 
 ```bash
 # Scale API and worker independently (Factor VIII)
 kubectl -n eventify scale deployment/registrationservice --replicas=3
 kubectl -n eventify scale deployment/notificationservice --replicas=3
 
-# Run a 15-request load burst Job
-kubectl apply -f kubernetes-manifests/optional/loadgenerator.yaml
-kubectl -n eventify logs -f job/eventify-loadgenerator
-
-# Stream structured JSON logs from all worker pods (Factor XI)
-kubectl -n eventify logs -l app=notificationservice -f
-```
-
-### 6. Cleanup
-
-```bash
-kubectl delete -f kubernetes-manifests/
+# Cleanup
+kubectl delete -k kubernetes-manifests/
 ```

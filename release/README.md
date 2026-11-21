@@ -1,4 +1,9 @@
-# Release (Placeholder)
+# Release Manifests
 
-Reserved for future versioned release bundles and rendered deployment manifests (Factor V).
-Active implementation currently lives in `docker/`.
+Contains the single all-in-one rendered Kubernetes manifest (`kubernetes-manifests.yaml`), generated from `kubernetes-manifests/` via `kubectl kustomize kubernetes-manifests/ > release/kubernetes-manifests.yaml`.
+
+Deploy the entire Eventify stack in one command:
+
+```bash
+kubectl apply -f release/kubernetes-manifests.yaml
+```

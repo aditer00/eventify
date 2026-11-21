@@ -67,8 +67,8 @@ Eventify uses the **exact same immutable container images** on Kubernetes (`src/
 # 1. Build images (and load into Kind/Minikube/k3s if running locally)
 docker compose -f docker/docker-compose.yml --env-file docker/.env.example --profile loadtest build
 
-# 2. Apply manifests (Namespace, ConfigMap, Secret, Postgres, RabbitMQ, Mailpit, Bootstrap Job, Apps)
-kubectl apply -f kubernetes-manifests/
+# 2. Apply manifests via Kustomize (or single-file release/kubernetes-manifests.yaml)
+kubectl apply -k kubernetes-manifests/
 
 # 3. Verify bootstrap Job (migrate + seed-admin) and Pods
 kubectl -n eventify wait --for=condition=complete job/eventify-db-bootstrap --timeout=120s
