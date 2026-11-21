@@ -2,18 +2,12 @@
 
 Hands-on experiments to verify each of the 12 Factors in this repository using Docker Compose.
 
-Set a shell alias for convenience:
-
-```bash
-alias dc='docker compose -f docker/docker-compose.yml --env-file docker/.env'
-```
-
 ---
 
 ## I. Codebase
 *One codebase tracked in revision control, many deploys.*
 
-- Inspect `git log --oneline` and notice all services (`src/frontend`, `src/registrationservice`, `src/notificationservice`) live in one tracked repo, while environment-specific behavior is controlled purely by `docker/.env` and Compose overrides (`docker/docker-compose.prod.yml`).
+- Inspect `git log --oneline` and notice all services (`src/frontend`, `src/registrationservice`, `src/notificationservice`, `src/loadgenerator`) live in one tracked repo, while environment-specific behavior is controlled purely by `docker/.env` and Compose overrides (`docker/docker-compose.prod.yml`).
 
 ## II. Dependencies
 *Explicitly declare and isolate dependencies.*
@@ -21,7 +15,7 @@ alias dc='docker compose -f docker/docker-compose.yml --env-file docker/.env'
 - Each Go service declares its own `go.mod` + `go.sum` and compiles inside a multi-stage `Dockerfile` (`golang:1.24-alpine` -> `alpine:3.21`).
 - Verify zero host Go dependency:
   ```bash
-  dc build
+  docker compose -f docker/docker-compose.yml --env-file docker/.env build
   ```
 
 ## III. Config
@@ -34,8 +28,8 @@ alias dc='docker compose -f docker/docker-compose.yml --env-file docker/.env'
    Expected: exits immediately with code 1 and JSON error naming `JWT_SECRET`.
 2. **Runtime config swap without rebuild:** Edit `WORKER_SIMULATED_DELAY=5s` in `docker/.env` and restart only the worker:
    ```bash
-   dc up -d --no-build notificationservice
-   dc logs --tail=5 notificationservice
+   docker compose -f docker/docker-compose.yml --env-file docker/.env up -d --no-build notificationservice
+   docker compose -f docker/docker-compose.yml --env-file docker/.env logs --tail=5 notificationservice
    ```
    Expected: `simulated_delay: "5s"` in startup log without rebuilding the image.
 
@@ -51,10 +45,10 @@ alias dc='docker compose -f docker/docker-compose.yml --env-file docker/.env'
 
 ```bash
 # Build stage (immutable images)
-dc build
+docker compose -f docker/docker-compose.yml --env-file docker/.env build
 
 # Run stage (no rebuild, combine image + env)
-dc up -d --no-build
+docker compose -f docker/docker-compose.yml --env-file docker/.env up -d --no-build
 ```
 
 ## VI. Processes
@@ -62,7 +56,7 @@ dc up -d --no-build
 
 1. Scale `registrationservice` to 3 replicas:
    ```bash
-   dc up -d --no-build --scale registrationservice=3
+   docker compose -f docker/docker-compose.yml --env-file docker/.env up -d --no-build --scale registrationservice=3
    ```
 2. Sign in at `http://localhost:8080/admin`, create several events, and click **Refresh List** repeatedly.
 3. Observe the **API replica** hostname rotating across 3 container IDs while your Admin JWT continues working seamlessly (no sticky sessions, no in-memory state).
@@ -78,26 +72,37 @@ dc up -d --no-build
 *Scale out via the process model.*
 
 ```bash
-dc up -d --no-build --scale registrationservice=3 --scale notificationservice=3
+docker compose -f docker/docker-compose.yml --env-file docker/.env up -d --no-build --scale registrationservice=3 --scale notificationservice=3
 ```
 
 - Open RabbitMQ Management UI (`http://localhost:15672`, queue `registration.created`) and verify **3 active consumers** with `prefetch=1`.
 - Trigger a registration burst using `src/loadgenerator`:
   ```bash
-  dc --profile loadtest run --rm -e LOAD_USERS=3 -e LOAD_MAX_REQUESTS=12 loadgenerator
+  docker compose -f docker/docker-compose.yml --env-file docker/.env --profile loadtest run --rm -e LOAD_USERS=3 -e LOAD_MAX_REQUESTS=12 loadgenerator
   ```
 - Observe `loadgenerator` logs showing `post_handled_by` rotating across API replicas, and `notificationservice` logs showing different worker hostnames sending confirmation emails in parallel.
 
 ## IX. Disposability
 *Maximize robustness with fast startup and graceful shutdown.*
 
-1. Set `WORKER_SIMULATED_DELAY=5s` in `docker/.env` and restart `notificationservice` (`dc up -d --no-build notificationservice`).
+1. Set `WORKER_SIMULATED_DELAY=5s` in `docker/.env` and restart `notificationservice`:
+   ```bash
+   docker compose -f docker/docker-compose.yml --env-file docker/.env up -d --no-build notificationservice
+   ```
 2. **Graceful shutdown (`SIGTERM`):** Register a user, then immediately run:
    ```bash
-   dc stop notificationservice
+   docker compose -f docker/docker-compose.yml --env-file docker/.env stop notificationservice
    ```
-   Check `dc logs --tail=15 notificationservice` and Mailpit (`http://localhost:8025`): the worker finishes the in-flight 5s job, sends the email, acks RabbitMQ, and exits cleanly.
-3. **Crash resilience (`SIGKILL`):** Start 2 workers (`dc up -d --no-build --scale notificationservice=2`), submit a registration, and immediately kill the worker that picked it up (`docker kill -s SIGKILL <container>`). RabbitMQ detects the unacked delivery and immediately redelivers it to the surviving worker.
+   Check logs and Mailpit (`http://localhost:8025`):
+   ```bash
+   docker compose -f docker/docker-compose.yml --env-file docker/.env logs --tail=15 notificationservice
+   ```
+   The worker finishes the in-flight 5s job, sends the email, acks RabbitMQ, and exits cleanly.
+3. **Crash resilience (`SIGKILL`):** Start 2 workers, submit a registration, and immediately kill the worker that picked it up (`docker kill -s SIGKILL <container>`):
+   ```bash
+   docker compose -f docker/docker-compose.yml --env-file docker/.env up -d --no-build --scale notificationservice=2
+   ```
+   RabbitMQ detects the unacked delivery and immediately redelivers it to the surviving worker.
 
 ## X. Dev/Prod Parity
 *Keep development, staging, and production as similar as possible.*
@@ -114,7 +119,7 @@ docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml --
 - Both Go services write structured JSON via `log/slog` exclusively to `stdout` (zero log files on disk).
 - Stream and filter logs:
   ```bash
-  dc logs -f registrationservice notificationservice
+  docker compose -f docker/docker-compose.yml --env-file docker/.env logs -f registrationservice notificationservice
   ```
 
 ## XII. Admin Processes
@@ -123,6 +128,6 @@ docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml --
 Run schema migrations and admin seeding using the exact same release image and environment config as the running API:
 
 ```bash
-dc run --rm registrationservice migrate
-dc run --rm registrationservice seed-admin
+docker compose -f docker/docker-compose.yml --env-file docker/.env run --rm registrationservice migrate
+docker compose -f docker/docker-compose.yml --env-file docker/.env run --rm registrationservice seed-admin
 ```
